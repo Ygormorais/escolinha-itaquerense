@@ -110,6 +110,21 @@ describe("montarFila", () => {
     expect(montarFila([aluno(1, ["2026-12-12"])], c, HOJE)[0].paraHoje).toBe(false)
   })
 
+  it("contato de uma mensalidade anterior não conta como aviso da nova", () => {
+    // Contatado em 01/12 por outra mensalidade; a nova vence em 12/12 (lembrete abre em 09/12).
+    const antigo = new Map<number, UltimoContato>([[1, { criadoEm: "2026-12-01T12:00:00.000Z", resultado: "enviado", proximoContatoEm: null }]])
+    const item = montarFila([aluno(1, ["2026-12-12"])], antigo, HOJE)[0]
+    expect(item.paraHoje).toBe(true)
+    expect(item.ultimoContato).toBeNull()
+    // Mas contato feito dentro da janela do lembrete continua valendo.
+    const recente = new Map<number, UltimoContato>([[1, { criadoEm: "2026-12-09T12:00:00.000Z", resultado: "enviado", proximoContatoEm: null }]])
+    expect(montarFila([aluno(1, ["2026-12-12"])], recente, HOJE)[0].paraHoje).toBe(false)
+  })
+
+  it("informa o vencimento mais antigo", () => {
+    expect(montarFila([aluno(1, ["2026-12-07", "2026-11-25"])], SEM_CONTATOS, HOJE)[0].vencimento).toBe("2026-11-25")
+  })
+
   it("ordena: para hoje primeiro, depois mais atrasado, depois maior valor", () => {
     const contatado = new Map<number, UltimoContato>([[3, { criadoEm: "2026-12-10T08:00:00.000Z", resultado: "enviado", proximoContatoEm: null }]])
     const fila = montarFila(
@@ -122,7 +137,7 @@ describe("montarFila", () => {
 })
 
 describe("mensagemDaEtapa", () => {
-  const base = { responsavel: "Maria das Dores", nome: "Pedro Henrique", meses: ["2026-10", "2026-11"] }
+  const base = { responsavel: "Maria das Dores", nome: "Pedro Henrique", meses: ["2026-10", "2026-11"], vencimento: "2026-10-10" }
   const opcoes = { clube: "E.C. Itaquerense", pix: "pix@clube.com", valorFormatado: "R$ 240,00" }
 
   it("preenche nome, meses e valor", () => {
@@ -138,6 +153,11 @@ describe("mensagemDaEtapa", () => {
   it("o tom muda com a etapa e o grave oferece parcelamento", () => {
     expect(mensagemDaEtapa({ ...base, etapa: "lembrete" }, opcoes)).toContain("vence em breve")
     expect(mensagemDaEtapa({ ...base, etapa: "atraso_grave" }, opcoes)).toContain("parcelas")
+  })
+
+  it("aceita {vencimento} no texto personalizado", () => {
+    const msg = mensagemDaEtapa({ ...base, vencimento: "2026-11-25", etapa: "atraso_leve" }, { ...opcoes, modelos: { atraso_leve: "Venceu em {vencimento}" } })
+    expect(msg).toBe("Venceu em 25/11/2026")
   })
 
   it("usa o texto personalizado da etapa quando houver", () => {

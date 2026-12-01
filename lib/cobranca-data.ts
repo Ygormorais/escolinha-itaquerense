@@ -34,7 +34,8 @@ export async function carregarFilaDeCobranca(agora: Date = new Date()): Promise<
   const contatos = new Map<number, UltimoContato>()
   if (ids.length > 0) {
     const recentes = await db.contatoCobranca.findMany({
-      where: { alunoId: { in: ids }, createdAt: { gte: subDays(agora, 120) } },
+      // Contato antigo só vale se ainda tem retomada combinada pela frente.
+      where: { alunoId: { in: ids }, OR: [{ createdAt: { gte: subDays(agora, 120) } }, { proximoContatoEm: { gte: new Date(`${hojeNoClube(agora)}T00:00:00.000Z`) } }] },
       orderBy: { createdAt: "desc" },
       select: { alunoId: true, resultado: true, proximoContatoEm: true, createdAt: true },
     })

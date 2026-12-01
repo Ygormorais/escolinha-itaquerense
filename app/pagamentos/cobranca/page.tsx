@@ -13,9 +13,13 @@ export default async function CobrancaDoDiaPage() {
   await requireAuth(["admin", "secretaria"])
   const config = getConfig()
   const fila = await carregarFilaDeCobranca()
+  // Se o clube personalizou a cobrança em Configurações, esse texto vale nas etapas de atraso
+  // (o lembrete antes do vencimento mantém o texto próprio).
+  const personalizado = config.modelosMensagem?.cobranca?.trim()
+  const modelosConfigurados = personalizado ? { atraso_leve: personalizado, atraso_medio: personalizado, atraso_grave: personalizado } : null
 
   const itens: ItemFilaCliente[] = fila.map((item) => {
-    const mensagem = mensagemDaEtapa(item, { clube: config.nome, pix: config.chavePix, valorFormatado: formatMoney(item.totalRestante) })
+    const mensagem = mensagemDaEtapa(item, { clube: config.nome, pix: config.chavePix, valorFormatado: formatMoney(item.totalRestante), modelos: modelosConfigurados })
     return {
       alunoId: item.alunoId,
       nome: item.nome,

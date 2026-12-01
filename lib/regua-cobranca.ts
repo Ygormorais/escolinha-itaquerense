@@ -68,6 +68,8 @@ export type ItemFila = {
   etapa: EtapaCobranca
   /** Dias desde o vencimento da mensalidade vencida mais antiga; 0 no lembrete. */
   diasAtraso: number
+  /** Vencimento da mensalidade mais antiga da cobrança (AAAA-MM-DD). */
+  vencimento: string
   /** Soma do que falta pagar nas mensalidades da cobrança. */
   totalRestante: number
   meses: string[]
@@ -90,6 +92,12 @@ function ptData(isoDia: string): string {
 export function diasEntre(a: string, b: string): number {
   const ms = new Date(`${b}T00:00:00.000Z`).getTime() - new Date(`${a}T00:00:00.000Z`).getTime()
   return Math.round(ms / 86_400_000)
+}
+
+function somarDias(isoDia: string, dias: number): string {
+  const d = new Date(`${isoDia}T00:00:00.000Z`)
+  d.setUTCDate(d.getUTCDate() + dias)
+  return d.toISOString().slice(0, 10)
 }
 
 export function etapaPorAtraso(diasAtraso: number): Exclude<EtapaCobranca, "lembrete"> {
@@ -142,7 +150,10 @@ export function montarFila(alunos: AlunoFila[], contatos: Map<number, UltimoCont
       etapa = "lembrete"
     }
     const ordenadas = [...cobradas].sort((a, b) => dia(a.dataVencimento).localeCompare(dia(b.dataVencimento)))
-    const ultimoContato = contatos.get(aluno.id) ?? null
+    // Contato feito antes de a cobrança atual começar (outra mensalidade, já paga) não conta como aviso desta.
+    const inicioDoCiclo = somarDias(dia(ordenadas[0].dataVencimento), -DIAS_LEMBRETE_ANTES)
+    const contato = contatos.get(aluno.id) ?? null
+    const ultimoContato = contato && dia(contato.criadoEm) >= inicioDoCiclo ? contato : null
     const { paraHoje, motivo } = decidirParaHoje(etapa, hoje, ultimoContato)
     itens.push({
       alunoId: aluno.id,
@@ -152,6 +163,7 @@ export function montarFila(alunos: AlunoFila[], contatos: Map<number, UltimoCont
       telefone: aluno.telefone,
       etapa,
       diasAtraso,
+      vencimento: dia(ordenadas[0].dataVencimento),
       totalRestante: Math.round(ordenadas.reduce((s, m) => s + m.restante, 0) * 100) / 100,
       meses: ordenadas.map((m) => m.mesReferencia),
       ultimoContato,
@@ -196,7 +208,7 @@ function primeiroNome(nome: string): string {
 }
 
 export function mensagemDaEtapa(
-  item: Pick<ItemFila, "etapa" | "responsavel" | "nome" | "meses">,
+  item: Pick<ItemFila, "etapa" | "responsavel" | "nome" | "meses" | "vencimento">,
   opcoes: { clube: string; pix: string; valorFormatado: string; modelos?: Partial<Record<EtapaCobranca, string>> | null },
 ): string {
   const texto = opcoes.modelos?.[item.etapa]?.trim() || MODELOS_ETAPA[item.etapa]
@@ -205,6 +217,7 @@ export function mensagemDaEtapa(
     aluno: primeiroNome(item.nome),
     clube: opcoes.clube,
     meses: listaDeMeses(item.meses),
+    vencimento: ptData(item.vencimento),
     valor: opcoes.valorFormatado,
     pix: opcoes.pix || "(chave PIX na secretaria)",
   })
