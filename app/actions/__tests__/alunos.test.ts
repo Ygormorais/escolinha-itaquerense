@@ -4,8 +4,10 @@ vi.mock("@/lib/db", () => ({
   db: {
     aluno: { create: vi.fn(), update: vi.fn() },
     pagamento: { createMany: vi.fn() },
+    beneficio: { count: vi.fn().mockResolvedValue(0) },
   },
 }))
+vi.mock("@/lib/beneficios-data", () => ({ reconciliarDescontos: vi.fn().mockResolvedValue(0) }))
 vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn().mockResolvedValue({}) }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/app/actions/log", () => ({ registrarLog: vi.fn() }))
@@ -19,6 +21,7 @@ import { requireAuth } from "@/lib/auth"
 const m = db as unknown as {
   aluno: { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> }
   pagamento: { createMany: ReturnType<typeof vi.fn> }
+  beneficio: { count: ReturnType<typeof vi.fn> }
 }
 
 const dadosValidos = {
@@ -39,6 +42,7 @@ beforeEach(() => {
   m.aluno.create.mockResolvedValue({ id: 42, nome: dadosValidos.nome, turma: dadosValidos.turma })
   m.aluno.update.mockResolvedValue({ id: 42, nome: dadosValidos.nome, turma: dadosValidos.turma })
   m.pagamento.createMany.mockResolvedValue({ count: 12 })
+  m.beneficio.count.mockResolvedValue(0)
 })
 
 describe("updateAluno — validação espelha createAluno", () => {
@@ -52,6 +56,23 @@ describe("updateAluno — validação espelha createAluno", () => {
     const res = await updateAluno(1, { ...dadosValidos, mensalidade: -10 })
     expect(res).toEqual({ error: "Mensalidade inválida" })
     expect(m.aluno.update).not.toHaveBeenCalled()
+  })
+})
+
+describe("updateAluno — bolsas e descontos", () => {
+  it("com benefício registrado, não sobrescreve o desconto e recalcula pelo benefício", async () => {
+    m.beneficio.count.mockResolvedValue(1)
+    const res = await updateAluno(42, { ...dadosValidos, desconto: 0 })
+    expect(res).toEqual({ success: true })
+    const dados = m.aluno.update.mock.calls[0][0].data
+    expect(dados).not.toHaveProperty("desconto")
+    const { reconciliarDescontos } = await import("@/lib/beneficios-data")
+    expect(reconciliarDescontos).toHaveBeenCalledWith(42)
+  })
+
+  it("sem benefício, grava o desconto informado", async () => {
+    await updateAluno(42, { ...dadosValidos, desconto: 25 })
+    expect(m.aluno.update.mock.calls[0][0].data.desconto).toBe(25)
   })
 })
 

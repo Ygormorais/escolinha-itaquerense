@@ -26,6 +26,7 @@ const RESTRICTED_PREFIXES: Record<Exclude<StaffRole, "admin">, readonly string[]
     "/secretaria",
   ],
   secretaria: [
+    "/pagamentos/beneficios",
     "/custos",
     "/caixa",
     "/produtos",

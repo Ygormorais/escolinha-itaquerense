@@ -1,5 +1,6 @@
 "use server"
 
+import { reconciliarDescontos } from "@/lib/beneficios-data"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { addMonths, setDate } from "date-fns"
@@ -117,6 +118,8 @@ export async function updateAluno(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Dados inválidos" }
   const d = parsed.data
   try {
+    // Com bolsa ou desconto registrado (Pagamentos › Bolsas e descontos), o desconto é calculado a partir deles.
+    const comBeneficios = (await db.beneficio.count({ where: { alunoId: id } })) > 0
     await db.aluno.update({
       where: { id },
       data: {
@@ -129,13 +132,15 @@ export async function updateAluno(
         email: d.email,
         dataMatricula: new Date(d.dataMatricula),
         mensalidade: d.mensalidade,
-        desconto: d.desconto ?? 0,
+        ...(comBeneficios ? {} : { desconto: d.desconto ?? 0 }),
         status: d.status,
         posicao: d.posicao ?? null,
         observacoes: d.observacoes ?? null,
       },
     })
 
+    // Percentual e bolsa integral dependem da mensalidade: recalcula se ela mudou.
+    if (comBeneficios) await reconciliarDescontos(id)
     await registrarLog("aluno_editado", `Aluno atualizado — ${d.nome}`, { turma: d.turma })
     revalidatePath("/alunos")
     revalidatePath("/secretaria")

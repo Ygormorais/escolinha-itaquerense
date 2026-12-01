@@ -2,6 +2,7 @@ import { db } from "@/lib/db"
 import { getConfig } from "@/lib/config"
 import { logger } from "@/lib/logger"
 import { valorDevidoDoAluno } from "@/lib/valor-devido"
+import { reconciliarDescontos } from "@/lib/beneficios-data"
 
 /** Mês de referência no formato AAAA-MM, com mês de 01 a 12. */
 export function mesReferenciaValido(mes: unknown): mes is string {
@@ -27,6 +28,9 @@ export async function runGerarMensalidadesMes(
   const t0 = performance.now()
   const [ano, mesNum] = mes.split("-").map(Number)
   const diaVencimento = diaVencimentoConfigurado()
+
+  // Benefício que venceu deixa de valer antes de a mensalidade nova ser calculada.
+  await reconciliarDescontos().catch((e) => logger.warn("pagamentos: não consegui conferir bolsas e descontos", { erro: e instanceof Error ? e.message : String(e) }))
 
   const [alunos, existentes] = await Promise.all([
     db.aluno.findMany({ where: { status: "Ativo" } }),

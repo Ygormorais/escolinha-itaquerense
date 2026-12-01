@@ -37,6 +37,7 @@ model Aluno {
   transacoes                  TransacaoMaquina[]
   inscricoes                  InscricaoCampeonato[]
   contatosCobranca            ContatoCobranca[]
+  beneficios                  Beneficio[]
   responsavelId               Int?
   responsavelRef              Responsavel?             @relation(fields: [responsavelId], references: [id])
   avaliacoes                  Avaliacao[]
@@ -1289,4 +1290,29 @@ model ContatoCobranca {
 
   @@index([alunoId, createdAt])
   @@index([proximoContatoEm])
+}
+
+/// Bolsa ou desconto na mensalidade, com motivo, validade e quem aprovou.
+/// `Aluno.desconto` é a soma dos benefícios ativos (recalculada por lib/beneficios-data).
+model Beneficio {
+  id              Int       @id @default(autoincrement())
+  alunoId         Int
+  aluno           Aluno     @relation(fields: [alunoId], references: [id], onDelete: Cascade)
+  /// bolsa_social | irmao | patrocinio | parceria | merito | outro
+  tipo            String
+  /// integral (isenta a mensalidade) | percentual | valor (R$ por mês)
+  modo            String
+  /// Percentual (0-100) ou valor em R$; ignorado no modo integral.
+  valor           Float     @default(0)
+  motivo          String
+  aprovadoPor     String
+  /// Dias gravados à meia-noite UTC. Sem fim = vale até ser encerrado.
+  inicio          DateTime
+  fim             DateTime?
+  encerradoEm     DateTime?
+  encerradoMotivo String?
+  createdAt       DateTime  @default(now())
+
+  @@index([alunoId])
+  @@index([fim])
 }

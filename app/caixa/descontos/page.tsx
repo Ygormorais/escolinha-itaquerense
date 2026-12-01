@@ -28,6 +28,11 @@ export default async function DescontosPage() {
       <PageHeader
         title="Descontos"
         description="Alunos com desconto na mensalidade"
+        action={
+          <Link href="/pagamentos/beneficios" className="text-sm font-semibold text-brand-800 hover:underline">
+            Gerenciar bolsas e descontos →
+          </Link>
+        }
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
