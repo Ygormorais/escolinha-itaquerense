@@ -35,6 +35,8 @@ export default async function CobrancaDoDiaPage() {
         ? { resultado: item.ultimoContato.resultado, em: new Date(item.ultimoContato.criadoEm).toISOString() }
         : null,
       whatsappHref: linkWhatsappDaFila(item.telefone, mensagem),
+      emAberto: item.emAberto,
+      acordoQuebrado: item.acordoQuebrado,
     }
   })
 

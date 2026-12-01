@@ -38,6 +38,7 @@ model Aluno {
   inscricoes                  InscricaoCampeonato[]
   contatosCobranca            ContatoCobranca[]
   beneficios                  Beneficio[]
+  acordos                     AcordoPagamento[]
   responsavelId               Int?
   responsavelRef              Responsavel?             @relation(fields: [responsavelId], references: [id])
   avaliacoes                  Avaliacao[]
@@ -74,6 +75,7 @@ model Pagamento {
   observacoes    String?
   transacoes     TransacaoMaquina[]
   recibos        Recibo[]
+  acordoItens    AcordoItem[]
   canalPrevisto  String?
   statusCobranca String?
   externalId     String?
@@ -1315,4 +1317,49 @@ model Beneficio {
 
   @@index([alunoId])
   @@index([fim])
+}
+
+/// Acordo de pagamento: a família combina quitar mensalidades atrasadas em parcelas.
+/// O que foi pago vem das próprias mensalidades cobertas (baixa normal); o acordo só guarda o combinado.
+model AcordoPagamento {
+  id          Int             @id @default(autoincrement())
+  alunoId     Int
+  aluno       Aluno           @relation(fields: [alunoId], references: [id], onDelete: Cascade)
+  /// Soma do que faltava nas mensalidades cobertas quando o acordo foi feito.
+  total       Float
+  /// ativo | cancelado. Cumprido e quebrado são calculados a partir das mensalidades e das datas.
+  status      String          @default("ativo")
+  observacao  String?
+  criadoPor   String
+  createdAt   DateTime        @default(now())
+  canceladoEm DateTime?
+  itens       AcordoItem[]
+  parcelas    ParcelaAcordo[]
+
+  @@index([alunoId, status])
+}
+
+/// Mensalidade coberta por um acordo e quanto faltava dela quando ele foi feito.
+model AcordoItem {
+  id               Int             @id @default(autoincrement())
+  acordoId         Int
+  acordo           AcordoPagamento @relation(fields: [acordoId], references: [id], onDelete: Cascade)
+  pagamentoId      Int
+  pagamento        Pagamento       @relation(fields: [pagamentoId], references: [id], onDelete: Cascade)
+  restanteNoAcordo Float
+
+  @@unique([acordoId, pagamentoId])
+  @@index([pagamentoId])
+}
+
+model ParcelaAcordo {
+  id         Int             @id @default(autoincrement())
+  acordoId   Int
+  acordo     AcordoPagamento @relation(fields: [acordoId], references: [id], onDelete: Cascade)
+  numero     Int
+  /// Dia gravado à meia-noite UTC.
+  vencimento DateTime
+  valor      Float
+
+  @@unique([acordoId, numero])
 }

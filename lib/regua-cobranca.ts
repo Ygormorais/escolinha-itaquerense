@@ -11,10 +11,10 @@ import { preencherModelo, whatsappHrefPara } from "@/lib/whatsapp-modelos"
  *   atraso_grave  — 15 dias ou mais, a cada 7 dias.
  */
 
-export type EtapaCobranca = "lembrete" | "atraso_leve" | "atraso_medio" | "atraso_grave"
+export type EtapaCobranca = "lembrete" | "acordo" | "atraso_leve" | "atraso_medio" | "atraso_grave"
 
 export const DIAS_LEMBRETE_ANTES = 3
-export const CADENCIA_DIAS: Record<Exclude<EtapaCobranca, "lembrete">, number> = {
+export const CADENCIA_DIAS: Record<Exclude<EtapaCobranca, "lembrete" | "acordo">, number> = {
   atraso_leve: 3,
   atraso_medio: 5,
   atraso_grave: 7,
@@ -36,12 +36,13 @@ export const ROTULO_RESULTADO: Record<ResultadoContato, string> = {
 
 export const ROTULO_ETAPA: Record<EtapaCobranca, string> = {
   lembrete: "Lembrete",
+  acordo: "Parcela do acordo",
   atraso_leve: "Atraso curto",
   atraso_medio: "Atraso médio",
   atraso_grave: "Atraso grave",
 }
 
-export type MensalidadeFila = { mesReferencia: string; dataVencimento: Date | string; restante: number }
+export type MensalidadeFila = { id?: number; mesReferencia: string; dataVencimento: Date | string; restante: number }
 
 export type AlunoFila = {
   id: number
@@ -50,6 +51,8 @@ export type AlunoFila = {
   responsavel: string
   telefone: string
   mensalidades: MensalidadeFila[]
+  /** O aluno tinha um acordo de pagamento e a parcela venceu sem ser paga. */
+  acordoQuebrado?: boolean
 }
 
 export type UltimoContato = {
@@ -74,6 +77,10 @@ export type ItemFila = {
   totalRestante: number
   meses: string[]
   ultimoContato: UltimoContato | null
+  /** Mensalidades em aberto do aluno (para fazer acordo), com o que falta de cada uma. */
+  emAberto: { id: number; mesReferencia: string; vencimento: string; restante: number }[]
+  /** Acordo de pagamento que não foi cumprido. */
+  acordoQuebrado: boolean
   /** Hoje é dia de procurar a família? */
   paraHoje: boolean
   /** Motivo curto, para a secretaria entender por que está (ou não) na fila de hoje. */
@@ -117,8 +124,8 @@ function decidirParaHoje(
       ? { paraHoje: true, motivo: "Chegou o dia combinado para retomar" }
       : { paraHoje: false, motivo: `Retomar em ${ptData(retomada)}` }
   }
-  if (!contato) return { paraHoje: true, motivo: etapa === "lembrete" ? "Ainda não foi avisado" : "Nunca foi cobrado" }
-  if (etapa === "lembrete") return { paraHoje: false, motivo: "Já avisado" }
+  if (!contato) return { paraHoje: true, motivo: etapa === "lembrete" || etapa === "acordo" ? "Ainda não foi avisado" : "Nunca foi cobrado" }
+  if (etapa === "lembrete" || etapa === "acordo") return { paraHoje: false, motivo: "Já avisado" }
   const desdeContato = diasEntre(dia(contato.criadoEm), hoje)
   const cadencia = CADENCIA_DIAS[etapa]
   if (desdeContato >= cadencia) return { paraHoje: true, motivo: `Último contato há ${desdeContato} dias` }
@@ -166,12 +173,49 @@ export function montarFila(alunos: AlunoFila[], contatos: Map<number, UltimoCont
       vencimento: dia(ordenadas[0].dataVencimento),
       totalRestante: Math.round(ordenadas.reduce((s, m) => s + m.restante, 0) * 100) / 100,
       meses: ordenadas.map((m) => m.mesReferencia),
+      emAberto: abertas
+        .filter((m) => m.id !== undefined)
+        .map((m) => ({ id: m.id as number, mesReferencia: m.mesReferencia, vencimento: dia(m.dataVencimento), restante: Math.round(m.restante * 100) / 100 })),
+      acordoQuebrado: aluno.acordoQuebrado === true,
       ultimoContato,
       paraHoje,
-      motivo,
+      motivo: aluno.acordoQuebrado ? `Acordo não cumprido. ${motivo}` : motivo,
     })
   }
   return ordenarFila(itens)
+}
+
+/**
+ * Aviso de parcela de acordo que vence em até 3 dias. Acordo em dia não é cobrado como atraso:
+ * a secretaria só é lembrada de procurar a família perto de cada parcela.
+ */
+export function itemDaParcela(
+  aluno: Pick<AlunoFila, "id" | "nome" | "turma" | "responsavel" | "telefone">,
+  parcela: { numero: number; total: number; vencimento: string; aPagar: number },
+  contato: UltimoContato | null,
+  hoje: string,
+): ItemFila | null {
+  if (diasEntre(hoje, parcela.vencimento) > DIAS_LEMBRETE_ANTES) return null
+  const inicioDoCiclo = somarDias(parcela.vencimento, -DIAS_LEMBRETE_ANTES)
+  const valido = contato && dia(contato.criadoEm) >= inicioDoCiclo ? contato : null
+  const { paraHoje, motivo } = decidirParaHoje("acordo", hoje, valido)
+  return {
+    alunoId: aluno.id,
+    nome: aluno.nome,
+    turma: aluno.turma,
+    responsavel: aluno.responsavel,
+    telefone: aluno.telefone,
+    etapa: "acordo",
+    diasAtraso: 0,
+    vencimento: parcela.vencimento,
+    totalRestante: Math.round(parcela.aPagar * 100) / 100,
+    meses: [`parcela ${parcela.numero} de ${parcela.total}`],
+    emAberto: [],
+    acordoQuebrado: false,
+    ultimoContato: valido,
+    paraHoje,
+    motivo,
+  }
 }
 
 /** Primeiro quem é para hoje; dentro disso, o mais atrasado e o maior valor. */
@@ -190,6 +234,8 @@ export function ordenarFila(itens: ItemFila[]): ItemFila[] {
 export const MODELOS_ETAPA: Record<EtapaCobranca, string> = {
   lembrete:
     "Olá, {responsavel}! Tudo bem? Aqui é da {clube}. Passando para lembrar que a mensalidade de {aluno} ({meses}) vence em breve, no valor de {valor}. Para pagar por PIX: {pix}. Se já pagou, desconsidere. Qualquer dúvida é só responder aqui.",
+  acordo:
+    "Olá, {responsavel}! Tudo bem? Aqui é da {clube}. Passando para lembrar da {meses} do nosso acordo de {aluno}, que vence em {vencimento}, no valor de {valor}. PIX: {pix}. Se tiver qualquer imprevisto, responda aqui que a gente conversa.",
   atraso_leve:
     "Olá, {responsavel}! Tudo bem? Aqui é da {clube}. Notamos que a mensalidade de {aluno} ({meses}) ainda está em aberto, no valor de {valor}. Para pagar por PIX: {pix}. Se já pagou, desconsidere; se precisar de uma segunda via, é só pedir.",
   atraso_medio:
