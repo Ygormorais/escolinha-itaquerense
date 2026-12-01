@@ -36,6 +36,7 @@ model Aluno {
   whatsapp                    WhatsAppMensagem[]
   transacoes                  TransacaoMaquina[]
   inscricoes                  InscricaoCampeonato[]
+  contatosCobranca            ContatoCobranca[]
   responsavelId               Int?
   responsavelRef              Responsavel?             @relation(fields: [responsavelId], references: [id])
   avaliacoes                  Avaliacao[]
@@ -1267,4 +1268,25 @@ model AulaExperimental {
   @@index([janelaId, status])
   @@index([status, createdAt])
   @@index([telefone])
+}
+
+/// Cada vez que a secretaria procura a família por causa de mensalidade: o que foi feito e o que ficou combinado.
+model ContatoCobranca {
+  id               Int       @id @default(autoincrement())
+  alunoId          Int
+  aluno            Aluno     @relation(fields: [alunoId], references: [id], onDelete: Cascade)
+  /// whatsapp | ligacao | presencial | outro
+  canal            String    @default("whatsapp")
+  /// enviado | sem_resposta | prometeu | pagou | recusou | numero_errado
+  resultado        String
+  /// Etapa da régua no momento do contato (lembrete | atraso_leve | atraso_medio | atraso_grave).
+  etapa            String?
+  observacao       String?
+  /// Quando retomar (ex.: "prometeu pagar sexta"); gravado à meia-noite UTC do dia.
+  proximoContatoEm DateTime?
+  criadoPor        String
+  createdAt        DateTime  @default(now())
+
+  @@index([alunoId, createdAt])
+  @@index([proximoContatoEm])
 }

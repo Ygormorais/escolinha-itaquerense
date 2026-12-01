@@ -1,3 +1,6 @@
+import Link from "next/link"
+import { BellRing } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
 import { PAGINA_ADMIN } from "@/components/layout/pagina"
 import { db } from "@/lib/db"
 import { PageHeader } from "@/components/layout/page-header"
@@ -50,7 +53,15 @@ export default async function PagamentosPage({
   const alunoId = params.aluno ? Number(params.aluno) : null
   return (
     <div data-page="pagamentos" className={PAGINA_ADMIN}>
-      <PageHeader title="Pagamentos" description="Quem tem mensalidade em aberto" />
+      <PageHeader
+        title="Pagamentos"
+        description="Quem tem mensalidade em aberto"
+        action={
+          <Link href="/pagamentos/cobranca" className={buttonVariants({ variant: "outline" })}>
+            <BellRing className="size-4" aria-hidden /> Cobrança do dia
+          </Link>
+        }
+      />
       <CentralClient
         devedores={devedores}
         situacao={filtro}

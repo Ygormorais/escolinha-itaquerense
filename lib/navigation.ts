@@ -26,8 +26,7 @@ import {
   Users,
   Users2,
   Wallet,
-  type LucideIcon,
-} from "lucide-react"
+  type LucideIcon, BellRing } from "lucide-react"
 import { canAccessStaffPath, type StaffRole } from "@/lib/permissions"
 
 /** Contadores que a navegação mostra como badge (vêm do layout). */
@@ -60,7 +59,8 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    href: "/pagamentos", label: "Pagamentos", icon: CreditCard, badgeKey: "atraso", children: [],
+    href: "/pagamentos", label: "Pagamentos", icon: CreditCard, badgeKey: "atraso",
+    children: [{ href: "/pagamentos/cobranca", label: "Cobrança do dia", icon: BellRing }],
   },
   {
     href: "/alunos", label: "Alunos", icon: Users,
