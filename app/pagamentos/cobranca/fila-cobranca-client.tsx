@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { BellRing, CalendarClock, CheckCircle2, MessageCircle, PhoneCall, Wallet } from "lucide-react"
+import { BellRing, CalendarClock, CheckCircle2, Handshake, MessageCircle, PhoneCall, Wallet } from "lucide-react"
 import { toast } from "sonner"
 import { registrarContatoCobranca } from "@/app/actions/contato-cobranca"
 import { Badge } from "@/components/ui/badge"
@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { NovoAcordo } from "@/app/pagamentos/acordos/novo-acordo"
 import { StatCard } from "@/components/ui/stat-card"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -39,12 +40,15 @@ export type ItemFilaCliente = {
   motivo: string
   ultimoContato: { resultado: ResultadoContato; em: string } | null
   whatsappHref: string | null
+  emAberto: { id: number; mesReferencia: string; vencimento: string; restante: number }[]
+  acordoQuebrado: boolean
 }
 
 const ROTULO_CANAL: Record<CanalContato, string> = { whatsapp: "WhatsApp", ligacao: "Ligação", presencial: "Pessoalmente", outro: "Outro" }
 
 const VARIANTE_ETAPA: Record<EtapaCobranca, "info" | "warning" | "destructive"> = {
   lembrete: "info",
+  acordo: "info",
   atraso_leve: "warning",
   atraso_medio: "warning",
   atraso_grave: "destructive",
@@ -67,6 +71,7 @@ function dataCurta(iso: string): string {
 export function FilaCobrancaClient({ itens }: { itens: ItemFilaCliente[] }) {
   const [aba, setAba] = useState<"hoje" | "todos">("hoje")
   const [registrando, setRegistrando] = useState<{ item: ItemFilaCliente; resultadoInicial: ResultadoContato } | null>(null)
+  const [fazendoAcordo, setFazendoAcordo] = useState<ItemFilaCliente | null>(null)
 
   const paraHoje = itens.filter((i) => i.paraHoje)
   const aguardando = itens.filter((i) => !i.paraHoje)
@@ -133,6 +138,7 @@ export function FilaCobrancaClient({ itens }: { itens: ItemFilaCliente[] }) {
                       {ROTULO_ETAPA[item.etapa]}
                       {item.diasAtraso > 0 ? ` · ${item.diasAtraso} dias` : ""}
                     </Badge>
+                    {item.acordoQuebrado && <Badge variant="destructive">Acordo não cumprido</Badge>}
                   </div>
                   <p className="text-sm text-muted-foreground">
                     Responsável: {item.responsavel} · {item.meses.join(", ")}
@@ -163,11 +169,26 @@ export function FilaCobrancaClient({ itens }: { itens: ItemFilaCliente[] }) {
                   <Button variant="outline" size="sm" onClick={() => setRegistrando({ item, resultadoInicial: "sem_resposta" })}>
                     <PhoneCall className="size-4" aria-hidden /> Registrar contato
                   </Button>
+                  {item.emAberto.length > 0 && item.etapa !== "acordo" && (
+                    <Button variant="outline" size="sm" onClick={() => setFazendoAcordo(item)}>
+                      <Handshake className="size-4" aria-hidden /> Fazer acordo
+                    </Button>
+                  )}
                 </div>
               </div>
             </li>
           ))}
         </ul>
+      )}
+
+      {fazendoAcordo && (
+        <NovoAcordo
+          key={fazendoAcordo.alunoId}
+          alunoId={fazendoAcordo.alunoId}
+          alunoNome={fazendoAcordo.nome}
+          mensalidades={fazendoAcordo.emAberto}
+          onClose={() => setFazendoAcordo(null)}
+        />
       )}
 
       {registrando && (
