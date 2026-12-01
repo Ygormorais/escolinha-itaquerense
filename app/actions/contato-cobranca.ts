@@ -14,7 +14,7 @@ const contatoSchema = z.object({
   alunoId: z.number().int().positive(),
   canal: z.enum(CANAIS_CONTATO),
   resultado: z.enum(RESULTADOS_CONTATO),
-  etapa: z.enum(["lembrete", "atraso_leve", "atraso_medio", "atraso_grave"]).optional(),
+  etapa: z.enum(["lembrete", "acordo", "atraso_leve", "atraso_medio", "atraso_grave"]).optional(),
   observacao: z.string().trim().max(500, "A observação pode ter até 500 caracteres.").optional(),
   /** AAAA-MM-DD: quando retomar. */
   proximoContatoEm: z
