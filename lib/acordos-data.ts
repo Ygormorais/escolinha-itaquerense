@@ -27,10 +27,10 @@ export type AcordoCompleto = {
 const dia = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Acordos (todos os status) com a situação calculada pelas mensalidades que cobrem. */
-export async function carregarAcordos(opcoes: { apenasAtivos?: boolean; alunoId?: number } = {}, agora: Date = new Date()): Promise<AcordoCompleto[]> {
+export async function carregarAcordos(opcoes: { apenasAtivos?: boolean; alunoId?: number; alunoIds?: number[] } = {}, agora: Date = new Date()): Promise<AcordoCompleto[]> {
   const hoje = hojeNoClube(agora)
   const registros = await db.acordoPagamento.findMany({
-    where: { ...(opcoes.apenasAtivos ? { status: "ativo" } : {}), ...(opcoes.alunoId ? { alunoId: opcoes.alunoId } : {}) },
+    where: { ...(opcoes.apenasAtivos ? { status: "ativo" } : {}), ...(opcoes.alunoId ? { alunoId: opcoes.alunoId } : {}), ...(opcoes.alunoIds ? { alunoId: { in: opcoes.alunoIds } } : {}) },
     orderBy: { createdAt: "desc" },
     include: {
       aluno: { select: { nome: true, turma: true, responsavel: true, telefone: true, responsavelRef: { select: { nome: true } } } },
