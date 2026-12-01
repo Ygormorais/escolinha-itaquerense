@@ -14,6 +14,8 @@ import { ptBR } from "date-fns/locale"
 import { cn, formatMoney } from "@/lib/utils"
 import { toDate, type RscDate } from "@/lib/rsc-date"
 import { resumoMensalidades, type MesPortal, type SituacaoMes } from "@/lib/portal-mensalidades"
+import type { ContaFamilia } from "@/lib/conta-familia"
+import { AcordoDoAluno, ContaDaFamilia, type AcordoPortal } from "./conta-familia"
 
 /** Datas chegam do Server Component como Date ou string serializada. */
 type Mes = Omit<MesPortal, "dataPagamento" | "dataVencimento" | "recibos"> & {
@@ -29,6 +31,7 @@ type Aluno = {
   mensalidade: number
   desconto: number
   meses: Mes[]
+  beneficios: { rotulo: string; descricao: string; abate: number; ate: string | null }[]
 }
 
 const SITUACAO: Record<SituacaoMes, { label: string; className: string }> = {
@@ -70,7 +73,25 @@ function valorDaLinha(m: Mes) {
   return m.devido
 }
 
-export function MensalidadesClient({ responsavelNome, ano, alunos }: { responsavelNome: string; ano: number; alunos: Aluno[] }) {
+export function MensalidadesClient({
+  responsavelNome,
+  ano,
+  alunos,
+  conta,
+  acordos,
+  pix,
+  whatsapp,
+  clube,
+}: {
+  responsavelNome: string
+  ano: number
+  alunos: Aluno[]
+  conta: ContaFamilia
+  acordos: AcordoPortal[]
+  pix: string
+  whatsapp: string
+  clube: string
+}) {
   const [search, setSearch] = useState("")
 
   const filtered = alunos.filter((a) => a.nome.toLowerCase().includes(search.toLowerCase()))
@@ -88,6 +109,8 @@ export function MensalidadesClient({ responsavelNome, ano, alunos }: { responsav
           { label: "Falta pagar", value: formatMoney(resumo.totalEmAberto) },
         ]}
       />
+
+      {alunos.length > 0 && <ContaDaFamilia conta={conta} pix={pix} whatsapp={whatsapp} clube={clube} responsavelNome={responsavelNome} />}
 
       {alunos.length > 1 && (
         <div className="relative max-w-sm">
@@ -125,11 +148,23 @@ export function MensalidadesClient({ responsavelNome, ano, alunos }: { responsav
               Mensalidade: {formatMoney(Math.max(0, aluno.mensalidade - aluno.desconto))}
               {aluno.desconto > 0 && <span className="ml-1 text-success-600">(desconto de {formatMoney(aluno.desconto)})</span>}
             </p>
+            {aluno.beneficios.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs text-[var(--color-ink-700)]" aria-label="Bolsas e descontos">
+                {aluno.beneficios.map((b, i) => (
+                  <li key={i}>
+                    {b.rotulo}: {b.descricao}{b.ate ? ` · até ${b.ate.split("-").reverse().join("/")}` : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardHeader>
           <CardContent className="p-0">
+            {acordos.filter((a) => a.alunoId === aluno.id).map((a) => (
+              <AcordoDoAluno key={a.id} acordo={a} />
+            ))}
             <ul className="divide-y divide-border">
               {aluno.meses.map((m) => {
-                const s = SITUACAO[m.situacao]
+                const s = m.noAcordo ? { label: "No acordo", className: "border-info-600/25 bg-info-50 text-info-600" } : SITUACAO[m.situacao]
                 return (
                   <li key={m.mes} data-mes={m.mes} className="px-5 py-4 text-sm">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

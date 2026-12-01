@@ -86,3 +86,20 @@ describe("resumoMensalidades", () => {
     expect(resumoMensalidades([meses])).toEqual({ pagos: 1, emAberto: 2, totalEmAberto: 220 })
   })
 })
+
+describe("montarMesesDoAluno — acordo de pagamento", () => {
+  it("marca como no acordo só a mensalidade coberta e ainda não paga", () => {
+    const agora = new Date("2026-12-10T15:00:00.000Z")
+    const base = { dataPagamento: null, valorRecebido: null, valorDevido: 100, formaPagamento: null, recibos: [] }
+    const pagamentos = [
+      { ...base, id: 1, mesReferencia: "2026-10", dataVencimento: new Date("2026-10-10T00:00:00.000Z") },
+      { ...base, id: 2, mesReferencia: "2026-11", dataVencimento: new Date("2026-11-10T00:00:00.000Z") },
+      { ...base, id: 3, mesReferencia: "2026-09", dataVencimento: new Date("2026-09-10T00:00:00.000Z"), dataPagamento: new Date("2026-09-12T00:00:00.000Z"), valorRecebido: 100 },
+    ]
+    const meses = montarMesesDoAluno({ mensalidade: 100, desconto: 0 }, pagamentos, 2026, agora, new Set([1, 3]))
+    const por = Object.fromEntries(meses.map((m) => [m.mes, m.noAcordo]))
+    expect(por["2026-10"]).toBe(true)
+    expect(por["2026-11"]).toBe(false)
+    expect(por["2026-09"]).toBe(false) // já paga
+  })
+})
