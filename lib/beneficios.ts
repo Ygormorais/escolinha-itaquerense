@@ -97,7 +97,15 @@ export type ResumoSubsidio = {
 }
 
 /** Uma linha por benefício valendo. Alunos contam uma vez no total e uma vez em cada tipo. */
-export function resumirSubsidio(linhas: (LinhaSubsidio & { alunoId: number })[]): ResumoSubsidio {
+export function resumirSubsidio(entrada: (LinhaSubsidio & { alunoId: number })[]): ResumoSubsidio {
+  // O desconto real de um aluno nunca passa da mensalidade (ver descontoTotal): se os benefícios somam mais,
+  // reduz cada linha na mesma proporção para o resumo bater com o que de fato deixa de ser cobrado.
+  const somaPorAluno = new Map<number, number>()
+  for (const l of entrada) somaPorAluno.set(l.alunoId, (somaPorAluno.get(l.alunoId) ?? 0) + l.desconto)
+  const linhas = entrada.map((l) => {
+    const soma = somaPorAluno.get(l.alunoId) ?? 0
+    return soma > l.mensalidade && soma > 0 ? { ...l, desconto: (l.desconto * l.mensalidade) / soma } : l
+  })
   const alunosUnicos = new Set(linhas.map((l) => l.alunoId))
   const mensalidadePorAluno = new Map<number, number>()
   for (const l of linhas) mensalidadePorAluno.set(l.alunoId, l.mensalidade)

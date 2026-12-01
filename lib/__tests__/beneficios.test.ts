@@ -80,6 +80,16 @@ describe("resumirSubsidio", () => {
     expect(r.percentual).toBe(66.7)
     expect(r.porTipo[0]).toEqual({ tipo: "bolsa_social", alunos: 1, total: 150 })
   })
+  it("limita o subsídio de cada aluno à mensalidade quando os benefícios somam mais", () => {
+    const r = resumirSubsidio([
+      { alunoId: 1, tipo: "bolsa_social", desconto: 80, mensalidade: 100 },
+      { alunoId: 1, tipo: "patrocinio", desconto: 80, mensalidade: 100 },
+    ])
+    expect(r.totalMensal).toBe(100)
+    expect(r.percentual).toBe(100)
+    expect(r.porTipo.map((t) => t.total)).toEqual([50, 50])
+  })
+
   it("vazio dá zeros", () => {
     expect(resumirSubsidio([])).toMatchObject({ alunos: 0, totalMensal: 0, percentual: 0, porTipo: [] })
   })

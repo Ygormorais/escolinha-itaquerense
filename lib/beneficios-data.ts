@@ -36,18 +36,26 @@ export async function reconciliarDescontos(alunoId?: number, agora: Date = new D
     let lista = a.beneficios as { modo: ModoBeneficio; valor: number; inicio: Date; fim: Date | null; encerradoEm: Date | null }[]
     if (lista.length === 0) {
       if (a.desconto <= 0) continue
-      const legado = await db.beneficio.create({
-        data: {
-          alunoId: a.id,
-          tipo: "outro",
-          modo: "valor",
-          valor: a.desconto,
-          motivo: "Desconto cadastrado antes do controle de bolsas e descontos",
-          aprovadoPor: "sistema",
-          inicio: a.dataMatricula,
-        },
-        select: { modo: true, valor: true, inicio: true, fim: true, encerradoEm: true },
-      })
+      // Um índice único (aluno, aprovado por "sistema") impede dois legados quando duas conferências correm juntas.
+      const legado = await db.beneficio
+        .create({
+          data: {
+            alunoId: a.id,
+            tipo: "outro",
+            modo: "valor",
+            valor: a.desconto,
+            motivo: "Desconto cadastrado antes do controle de bolsas e descontos",
+            aprovadoPor: "sistema",
+            inicio: a.dataMatricula,
+          },
+          select: { modo: true, valor: true, inicio: true, fim: true, encerradoEm: true },
+        })
+        .catch(async (e: unknown) => {
+          if (typeof e === "object" && e !== null && "code" in e && (e as { code?: string }).code === "P2002") {
+            return db.beneficio.findFirstOrThrow({ where: { alunoId: a.id, aprovadoPor: "sistema" }, select: { modo: true, valor: true, inicio: true, fim: true, encerradoEm: true } })
+          }
+          throw e
+        })
       lista = [legado as (typeof lista)[number]]
     }
     const novo = descontoTotal(lista, a.mensalidade, hoje)

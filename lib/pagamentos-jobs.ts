@@ -30,7 +30,8 @@ export async function runGerarMensalidadesMes(
   const diaVencimento = diaVencimentoConfigurado()
 
   // Benefício que venceu deixa de valer antes de a mensalidade nova ser calculada.
-  await reconciliarDescontos().catch((e) => logger.warn("pagamentos: não consegui conferir bolsas e descontos", { erro: e instanceof Error ? e.message : String(e) }))
+  // Sem isso a mensalidade nasceria com desconto desatualizado e não seria corrigida depois: se falhar, a geração falha.
+  await reconciliarDescontos()
 
   const [alunos, existentes] = await Promise.all([
     db.aluno.findMany({ where: { status: "Ativo" } }),
