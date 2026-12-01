@@ -11,9 +11,12 @@ vi.mock("@/lib/config", () => ({
   getConfig: vi.fn(),
 }))
 
+vi.mock("@/lib/beneficios-data", () => ({ reconciliarDescontos: vi.fn().mockResolvedValue(0) }))
+
 import { runGerarMensalidadesMes } from "../pagamentos-jobs"
 import { db } from "@/lib/db"
 import { getConfig } from "@/lib/config"
+import { reconciliarDescontos } from "@/lib/beneficios-data"
 
 const mockDb = db as unknown as {
   aluno: { findMany: ReturnType<typeof vi.fn> }
@@ -25,6 +28,22 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockGetConfig.mockReturnValue({ diaVencimento: 10 })
   mockDb.pagamento.createMany.mockResolvedValue({ count: 0 })
+})
+
+describe("runGerarMensalidadesMes — bolsas e descontos", () => {
+  it("confere os descontos antes de gerar e não gera se a conferência falhar", async () => {
+    ;(reconciliarDescontos as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error("falha ao conferir"))
+    await expect(runGerarMensalidadesMes("2026-12")).rejects.toThrow("falha ao conferir")
+    expect(mockDb.aluno.findMany).not.toHaveBeenCalled()
+    expect(mockDb.pagamento.createMany).not.toHaveBeenCalled()
+  })
+
+  it("confere os descontos antes de ler os alunos", async () => {
+    mockDb.aluno.findMany.mockResolvedValue([])
+    mockDb.pagamento.findMany.mockResolvedValue([])
+    await runGerarMensalidadesMes("2026-12")
+    expect(reconciliarDescontos).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe("runGerarMensalidadesMes — mês e data de matrícula", () => {

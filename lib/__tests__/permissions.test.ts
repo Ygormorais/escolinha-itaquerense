@@ -78,6 +78,10 @@ describe("canAccessStaffPath", () => {
     expect(canAccessStaffPath("/custos/recorrentes", "secretaria")).toBe(false)
     expect(canAccessStaffPath("/tecnico/saude", "secretaria")).toBe(false)
     expect(canAccessStaffPath("/pagamentos", "secretaria")).toBe(true)
+    // Bolsas e descontos são dinheiro que o clube deixa de receber: só o administrador concede.
+    expect(canAccessStaffPath("/pagamentos/beneficios", "secretaria")).toBe(false)
+    expect(canAccessStaffPath("/pagamentos/beneficios", "admin")).toBe(true)
+    expect(canAccessStaffPath("/pagamentos/cobranca", "secretaria")).toBe(true)
     expect(canAccessStaffPath("/desenvolvimento", "secretaria")).toBe(false)
     expect(canAccessStaffPath("/desenvolvimento", "tecnico")).toBe(true)
   })

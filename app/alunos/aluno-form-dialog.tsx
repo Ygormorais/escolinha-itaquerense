@@ -199,6 +199,7 @@ export function AlunoFormDialog({
                 <FormItem>
                   <FormLabel>Desconto/Bolsa (R$)</FormLabel>
                   <FormControl><Input type="number" step="0.01" min="0" {...field} /></FormControl>
+                  <p className="text-xs text-muted-foreground">Com bolsa ou desconto cadastrado em Pagamentos › Bolsas e descontos, este valor é calculado sozinho.</p>
                   <FormMessage />
                 </FormItem>
               )} />

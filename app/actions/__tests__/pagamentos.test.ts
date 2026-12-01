@@ -16,6 +16,8 @@ vi.mock("@/lib/db", () => {
   return { db }
 })
 
+vi.mock("@/lib/beneficios-data", () => ({ reconciliarDescontos: vi.fn().mockResolvedValue(0) }))
+
 vi.mock("@/lib/auth", () => ({
   requireAuth: vi.fn().mockResolvedValue({ user: "secretaria", role: "secretaria" }),
 }))

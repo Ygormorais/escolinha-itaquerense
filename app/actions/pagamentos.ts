@@ -1,5 +1,6 @@
 "use server"
 
+import { reconciliarDescontos } from "@/lib/beneficios-data"
 import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { registrarLog } from "@/app/actions/log"
@@ -223,6 +224,7 @@ export async function gerarMensalidadesAno(
   try {
     const rawDia = getConfig().diaVencimento
     const diaVencimento = Number.isInteger(rawDia) && rawDia >= 1 && rawDia <= 28 ? rawDia : 10
+    await reconciliarDescontos()
     const alunos = await db.aluno.findMany({ where: { status: "Ativo" }, select: { id: true, mensalidade: true, desconto: true, dataMatricula: true } })
     let criados = 0
     let ignorados = 0
