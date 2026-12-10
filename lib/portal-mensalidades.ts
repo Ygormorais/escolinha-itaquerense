@@ -5,6 +5,8 @@ export type ReciboPortal = { id: number; numero: string; valor: number; dataPaga
 
 /** Mensalidade como o portal lê do banco. */
 export type PagamentoPortal = {
+  /** Para ligar a mensalidade a um acordo de pagamento. */
+  id?: number
   mesReferencia: string
   dataVencimento: Date
   dataPagamento: Date | null
@@ -28,6 +30,8 @@ export type MesPortal = {
   dataPagamento: Date | null
   dataVencimento: Date | null
   recibos: ReciboPortal[]
+  /** A mensalidade está dentro de um acordo de pagamento ativo (não é cobrada como atraso). */
+  noAcordo: boolean
 }
 
 /** Dia de hoje (AAAA-MM-DD) no fuso do clube. */
@@ -53,6 +57,8 @@ export function montarMesesDoAluno(
   pagamentos: PagamentoPortal[],
   ano: number,
   agora: Date,
+  /** Ids de mensalidade cobertos por acordo em dia. */
+  cobertasPorAcordo: ReadonlySet<number> = new Set(),
 ): MesPortal[] {
   const porMes = new Map(pagamentos.map((p) => [p.mesReferencia, p]))
   const doAno = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, "0")}`)
@@ -67,7 +73,7 @@ export function montarMesesDoAluno(
       const devido = valorDevidoDoAluno(aluno)
       return {
         mes, situacao: "nao_gerada", devido, recebido: 0, restante: devido,
-        formaPagamento: null, dataPagamento: null, dataVencimento: null, recibos: [],
+        formaPagamento: null, dataPagamento: null, dataVencimento: null, recibos: [], noAcordo: false,
       }
     }
     const comAluno = { ...p, aluno }
@@ -82,6 +88,7 @@ export function montarMesesDoAluno(
       dataPagamento: p.dataPagamento,
       dataVencimento: p.dataVencimento,
       recibos: [...p.recibos].sort((a, b) => a.dataPagamento.getTime() - b.dataPagamento.getTime()),
+      noAcordo: p.id !== undefined && situacao !== "pago" && cobertasPorAcordo.has(p.id),
     }
   })
 }
