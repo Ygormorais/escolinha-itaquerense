@@ -11,6 +11,8 @@ import { registrarLog } from "./log"
 
 export type ResultadoAcordo = { success: true } | { error: string }
 
+class ConflitoDeAcordo extends Error {}
+
 const meiaNoiteUtc = (dia: string) => new Date(`${dia}T00:00:00.000Z`)
 const arredondar = (n: number) => Math.round(n * 100) / 100
 
@@ -83,7 +85,11 @@ export async function criarAcordo(input: EntradaAcordo): Promise<ResultadoAcordo
   const plano = gerarParcelas({ total, parcelas: d.parcelas, primeiroVencimento: d.primeiroVencimento, intervalo: d.intervalo })
   const nomeAluno = pagamentos[0].aluno.nome
 
-  await db.$transaction(async (tx) => {
+  try {
+    await db.$transaction(async (tx) => {
+    // Confere de novo dentro da transação: outra sessão pode ter coberto essas mensalidades depois da checagem acima.
+    const jaCobertas = await tx.acordoItem.count({ where: { pagamentoId: { in: ids }, acordo: { status: "ativo", id: { notIn: substituir } } } })
+    if (jaCobertas > 0) throw new ConflitoDeAcordo()
     if (substituir.length > 0) {
       await tx.acordoPagamento.updateMany({ where: { id: { in: substituir } }, data: { status: "cancelado", canceladoEm: new Date() } })
     }
@@ -108,7 +114,11 @@ export async function criarAcordo(input: EntradaAcordo): Promise<ResultadoAcordo
         criadoPor: user,
       },
     })
-  })
+    })
+  } catch (e) {
+    if (e instanceof ConflitoDeAcordo) return { error: "Outra pessoa acabou de fazer um acordo para uma dessas mensalidades. Recarregue a página." }
+    throw e
+  }
 
   void registrarLog("acordo_criado", `Acordo de pagamento — ${nomeAluno}: ${plano.length}x, total ${total.toFixed(2)}`, { alunoId: d.alunoId, parcelas: plano.length, total })
   revalidar()
